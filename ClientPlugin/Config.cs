@@ -313,20 +313,21 @@ public class Config : INotifyPropertyChanged
         ExtraButton2,
     }
 
-    // 1 since the quick selector keys default to None. A config saved before that has no
-    // version and holds the old default Shift+Ctrl unless the player chose other keys.
-    public const int LatestVersion = 1;
+    // The plugin version that saved the config last. Configs from before 1.10.0 have none.
+    public string ConfigVersion { get; set; }
 
-    public int ConfigVersion { get; set; }
+    private static readonly Version PluginVersion = typeof(Config).Assembly.GetName().Version;
 
-    // The old default overlaps the game's paint whole grid keys, and a player who never
-    // set it may not know where the panel comes from. Shift+Ctrl chosen on purpose is lost
-    // too, there is no telling it apart.
+    // Up to 1.9.1 the quick selector keys were Shift+Ctrl by default, which overlaps the
+    // game's paint whole grid keys, and a player who never set them may not know where the
+    // panel comes from. Shift+Ctrl chosen on purpose is lost too, there is no telling it
+    // apart from the saved default.
     public void Upgrade()
     {
-        if (ConfigVersion < 1 && quickSelectorKeys == QuickSelectorChord.ShiftCtrl)
+        var saved = Version.TryParse(ConfigVersion, out var version) ? version : new Version(0, 0);
+        if (saved < new Version(1, 10) && quickSelectorKeys == QuickSelectorChord.ShiftCtrl)
             quickSelectorKeys = QuickSelectorChord.None;
-        ConfigVersion = LatestVersion;
+        ConfigVersion = PluginVersion.ToString(3);
     }
 
     #region Property change notification boilerplate

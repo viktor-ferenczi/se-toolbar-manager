@@ -24,6 +24,7 @@ Prints PASS or FAIL per check and exits non-zero on a failure.
 from __future__ import annotations
 
 import os
+import re
 import sys
 import time
 
@@ -45,10 +46,11 @@ SCREEN = "QuickSelector"
 FITS = "Fits the aimed position"
 KEYS = ["LeftShift", "LeftControl"]
 OFF_BUTTON = "QuickSelectorOffButton"
+VERSION_PROPS = rig.REPO / "Version.Build.props"
 MODE = os.environ.get("TBM_QUICK_KEYS", "on")
 SHOW_BUTTON = os.environ.get("TBM_QUICK_OFF_BUTTON", "1") == "1"
 # The plugin options that turn the selector on with Shift+Ctrl
-ON = "<ConfigVersion>1</ConfigVersion><QuickSelectorKeys>ShiftCtrl</QuickSelectorKeys>"
+ON = "<ConfigVersion>1.10.0</ConfigVersion><QuickSelectorKeys>ShiftCtrl</QuickSelectorKeys>"
 CONFIGS = {
     "on": ON,
     "default": "",
@@ -432,6 +434,12 @@ def run_off_button(sel: Selector) -> None:
         "off button: the saved config has no keys",
         "<QuickSelectorKeys>None</QuickSelectorKeys>" in saved,
         saved[saved.find("<QuickSelector") :][:60] or "no config file",
+    )
+    version = re.search(r"<Version>(.*)</Version>", VERSION_PROPS.read_text())[1]
+    check(
+        "off button: the saved config has the plugin's version",
+        f"<ConfigVersion>{version}</ConfigVersion>" in saved,
+        saved[saved.find("<ConfigVersion") :][:40] or "no version",
     )
     sel.keys([])
     time.sleep(0.5)
