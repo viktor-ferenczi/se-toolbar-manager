@@ -11,7 +11,8 @@ turned the camera. With a tool of a mixed group in hand nothing is marked and a 
 equips a block, and with a block without variants or an empty hand the keys do nothing.
 The game's own block variants are in game_groups_check.py. At the end, the button under
 the grid must turn the selector off: it closes, the keys open nothing any more and the
-saved config has no keys.
+saved config has no keys. TBM_QUICK_OFF_BUTTON=0 turns the button's option off: the panel
+must have no separator and no button, with the grid in the middle as before.
 
 The keys default to None, so the client starts with Shift+Ctrl saved. TBM_QUICK_KEYS=default
 saves no keys and TBM_QUICK_KEYS=old the old default Shift+Ctrl of a config from before
@@ -45,6 +46,7 @@ FITS = "Fits the aimed position"
 KEYS = ["LeftShift", "LeftControl"]
 OFF_BUTTON = "QuickSelectorOffButton"
 MODE = os.environ.get("TBM_QUICK_KEYS", "on")
+SHOW_BUTTON = os.environ.get("TBM_QUICK_OFF_BUTTON", "1") == "1"
 # The plugin options that turn the selector on with Shift+Ctrl
 ON = "<ConfigVersion>1</ConfigVersion><QuickSelectorKeys>ShiftCtrl</QuickSelectorKeys>"
 CONFIGS = {
@@ -382,6 +384,16 @@ def run_off_button(sel: Selector) -> None:
         return
     screen = game.screen_index(SCREEN)
     names = {c.get("name"): c for c in game.controls(screen)}
+    if not SHOW_BUTTON:
+        check(
+            "no off button: no separator and no button",
+            "QuickSelectorSeparator" not in names and OFF_BUTTON not in names,
+            str(sorted(n for n in names if n)),
+        )
+        check("no off button: the grid is in the middle", sel.over_grid(640, 360))
+        game_shot(sel, "no-off-button")
+        check("no off button: releasing the keys closes it", sel.release())
+        return
     check(
         "off button: a separator and the button under the grid",
         "QuickSelectorSeparator" in names and OFF_BUTTON in names,
@@ -452,6 +464,10 @@ def main() -> int:
     client = rig.client()
     if not attach:
         os.environ["TBM_CONFIG"] = os.environ.get("TBM_CONFIG", "") + CONFIGS[MODE]
+        if not SHOW_BUTTON:
+            os.environ[
+                "TBM_CONFIG"
+            ] += "<ShowQuickSelectorOffButton>false</ShowQuickSelectorOffButton>"
     api = rig.connect(client) if attach else fit_check.start(client)
     game = Game(api, client)
     try:

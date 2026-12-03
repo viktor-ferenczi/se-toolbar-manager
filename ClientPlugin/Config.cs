@@ -37,6 +37,7 @@ public class Config : INotifyPropertyChanged
     private FitMouseButton previousFitButton = FitMouseButton.ExtraButton1;
     private Binding previousFitKey = new Binding(MyKeys.None);
     private QuickSelectorChord quickSelectorKeys;
+    private bool showQuickSelectorOffButton = true;
     private bool vanillaBlockGroups = true;
     private bool resetCustomGroupSlots = true;
     private bool resetVanillaGroupSlots;
@@ -215,6 +216,16 @@ public class Config : INotifyPropertyChanged
     {
         get => quickSelectorKeys;
         set => SetField(ref quickSelectorKeys, value);
+    }
+
+    [Checkbox(
+        label: "Quick selector off button",
+        description: "Shows a Turn off button under the quick selector's items,\nwhich sets the quick selector keys to None"
+    )]
+    public bool ShowQuickSelectorOffButton
+    {
+        get => showQuickSelectorOffButton;
+        set => SetField(ref showQuickSelectorOffButton, value);
     }
 
     [Checkbox(

@@ -143,8 +143,20 @@ public class QuickSelector : MyGuiScreenBase
         grid.ItemClicked += OnItemClicked;
         Controls.Add(grid);
 
-        // Turning it off here spares looking for the setting, the keys are easy to hold
-        // by accident while painting the whole grid
+        var content = grid.Size;
+        if (Config.Current.ShowQuickSelectorOffButton)
+            content = AddOffButton(content);
+        grid.Position = new Vector2(0, -content.Y / 2);
+
+        m_size = content + Margin;
+        SyncSelection();
+        open = this;
+    }
+
+    // Turning it off here spares looking for the setting, the keys are easy to hold by
+    // accident while painting the whole grid. Returns the size with the button.
+    private Vector2 AddOffButton(Vector2 gridSize)
+    {
         var offButton = new MyGuiControlButton(
             visualStyle: MyGuiControlButtonStyleEnum.Small,
             originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_BOTTOM,
@@ -161,22 +173,15 @@ public class QuickSelector : MyGuiScreenBase
         Controls.Add(offButton);
 
         var content = new Vector2(
-            Math.Max(grid.Size.X, offButton.Size.X),
-            grid.Size.Y + 2 * Padding + offButton.Size.Y
+            Math.Max(gridSize.X, offButton.Size.X),
+            gridSize.Y + 2 * Padding + offButton.Size.Y
         );
         var top = -content.Y / 2;
-        grid.Position = new Vector2(0, top);
         offButton.Position = new Vector2(-content.X / 2, -top);
         var separator = new MyGuiControlSeparatorList { Name = "QuickSelectorSeparator" };
-        separator.AddHorizontal(
-            new Vector2(-content.X / 2, top + grid.Size.Y + Padding),
-            content.X
-        );
+        separator.AddHorizontal(new Vector2(-content.X / 2, top + gridSize.Y + Padding), content.X);
         Controls.Add(separator);
-
-        m_size = content + Margin;
-        SyncSelection();
-        open = this;
+        return content;
     }
 
     private bool Fits(ItemGroup.Member member)

@@ -22,7 +22,8 @@ out.
 The panel is about 16:9: a group of 12 items gets 5 columns and 3 rows, with the empty
 cells on the right of the last row. Under the items, below a line, the **Turn off** button
 sets the keys back to None and saves the configuration, so the panel doesn't show up
-again. Choose keys in the configuration to turn it on again. If Shift is the fitting
+again. Choose keys in the configuration to turn it on again. Turn **Quick selector off
+button** off in the configuration to hide the button and the line. If Shift is the fitting
 blocks wheel's modifier with the quick press on, pressing Shift before Ctrl also does the
 quick press.
 
