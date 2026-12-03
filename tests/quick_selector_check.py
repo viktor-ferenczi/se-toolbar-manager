@@ -388,18 +388,26 @@ def run_off_button(sel: Selector) -> None:
         str(sorted(n for n in names if n)),
     )
     game_shot(sel, "off-button")
-    # The button is under the grid's middle, found with the cursor
-    _, _, _, bottom = sel.bounds()
-    x, y = 640, bottom
-    while y < 719 and not any(
-        c.get("name") == OFF_BUTTON for c in fit.api.get_cursor()
-    ):
-        y += 4
-        sel.move(x, y)
-    if not check("off button: found under the grid", y < 719):
+    # The button is on the left under the grid, found with the cursor
+    left, _, right, bottom = sel.bounds()
+    spot = None
+    for y in range(bottom + 4, 719, 4):
+        for x in range(max(0, left - 120), right, 8):
+            sel.move(x, y)
+            if any(c.get("name") == OFF_BUTTON for c in fit.api.get_cursor()):
+                spot = x, y
+                break
+        if spot:
+            break
+    check(
+        "off button: on the left side under the grid",
+        bool(spot) and spot[0] < (left + right) / 2,
+        f"at {spot}, grid {left}..{right}",
+    )
+    if not spot:
         sel.release()
         return
-    sel.move(x, y + 6)
+    sel.move(spot[0] + 6, spot[1] + 6)
     sel.keys(KEYS, left=True)
     time.sleep(0.3)
     sel.keys(KEYS)

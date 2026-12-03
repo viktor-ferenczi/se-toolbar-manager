@@ -146,15 +146,16 @@ public class QuickSelector : MyGuiScreenBase
         // Turning it off here spares looking for the setting, the keys are easy to hold
         // by accident while painting the whole grid
         var offButton = new MyGuiControlButton(
-            originAlign: MyGuiDrawAlignEnum.HORISONTAL_CENTER_AND_VERTICAL_BOTTOM,
-            text: new StringBuilder("Turn off quick selector"),
+            visualStyle: MyGuiControlButtonStyleEnum.Small,
+            originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_BOTTOM,
+            text: new StringBuilder("Turn off"),
             onButtonClick: _ => TurnOff()
         )
         {
             Name = "QuickSelectorOffButton",
         };
         offButton.SetToolTip(
-            "Sets the quick selector keys to None in the Toolbar Manager settings.\n"
+            "Turns off this quick selector: sets its keys to None in the Toolbar Manager settings.\n"
                 + "Choose keys there to turn it on again."
         );
         Controls.Add(offButton);
@@ -165,7 +166,7 @@ public class QuickSelector : MyGuiScreenBase
         );
         var top = -content.Y / 2;
         grid.Position = new Vector2(0, top);
-        offButton.Position = new Vector2(0, -top);
+        offButton.Position = new Vector2(-content.X / 2, -top);
         var separator = new MyGuiControlSeparatorList { Name = "QuickSelectorSeparator" };
         separator.AddHorizontal(
             new Vector2(-content.X / 2, top + grid.Size.Y + Padding),

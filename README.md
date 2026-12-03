@@ -112,7 +112,7 @@ buttons step forward and back. How a block is found to fit: [Fitting blocks](Doc
 Choose the **Quick selector keys** in the plugin's configuration, for example Shift+Ctrl,
 then hold them with an item of a group in hand to see all items of the group on a panel
 and click one to equip it. The blocks that fit the aimed position are highlighted. It is
-off by default, and the panel's **Turn off quick selector** button turns it off again.
+off by default, and the panel's **Turn off** button turns it off again.
 Details: [Quick selector](Docs/quick-selector.md).
 
 ### Vanilla block groups
