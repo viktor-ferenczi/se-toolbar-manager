@@ -36,7 +36,7 @@ public class Config : INotifyPropertyChanged
     private Binding nextFitKey = new Binding(MyKeys.None);
     private FitMouseButton previousFitButton = FitMouseButton.ExtraButton1;
     private Binding previousFitKey = new Binding(MyKeys.None);
-    private QuickSelectorChord quickSelectorKeys = QuickSelectorChord.ShiftCtrl;
+    private QuickSelectorChord quickSelectorKeys;
     private bool vanillaBlockGroups = true;
     private bool resetCustomGroupSlots = true;
     private bool resetVanillaGroupSlots;
@@ -209,7 +209,7 @@ public class Config : INotifyPropertyChanged
 
     [Dropdown(
         label: "Quick selector keys",
-        description: "Holding these keys with a group in use shows its items to pick one with the mouse,\nhighlighting the blocks that fit the aimed position"
+        description: "Holding these keys with a group in use shows its items to pick one with the mouse,\nhighlighting the blocks that fit the aimed position. None turns it off."
     )]
     public QuickSelectorChord QuickSelectorKeys
     {
@@ -300,6 +300,22 @@ public class Config : INotifyPropertyChanged
         MiddleButton,
         ExtraButton1,
         ExtraButton2,
+    }
+
+    // 1 since the quick selector keys default to None. A config saved before that has no
+    // version and holds the old default Shift+Ctrl unless the player chose other keys.
+    public const int LatestVersion = 1;
+
+    public int ConfigVersion { get; set; }
+
+    // The old default overlaps the game's paint whole grid keys, and a player who never
+    // set it may not know where the panel comes from. Shift+Ctrl chosen on purpose is lost
+    // too, there is no telling it apart.
+    public void Upgrade()
+    {
+        if (ConfigVersion < 1 && quickSelectorKeys == QuickSelectorChord.ShiftCtrl)
+            quickSelectorKeys = QuickSelectorChord.None;
+        ConfigVersion = LatestVersion;
     }
 
     #region Property change notification boilerplate

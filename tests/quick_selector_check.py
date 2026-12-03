@@ -9,13 +9,20 @@ Real mouse clicks with the keys still held must equip the clicked block, fitting
 mark it selected and keep the selector open. Releasing a key must close it without having
 turned the camera. With a tool of a mixed group in hand nothing is marked and a click
 equips a block, and with a block without variants or an empty hand the keys do nothing.
-The game's own block variants are in game_groups_check.py.
+The game's own block variants are in game_groups_check.py. At the end, the button under
+the grid must turn the selector off: it closes, the keys open nothing any more and the
+saved config has no keys.
+
+The keys default to None, so the client starts with Shift+Ctrl saved. TBM_QUICK_KEYS=default
+saves no keys and TBM_QUICK_KEYS=old the old default Shift+Ctrl of a config from before
+1.10.0, without a config version: in both the keys must open nothing.
 Prints PASS or FAIL per check and exits non-zero on a failure.
 --attach uses a client this script started before with --keep, which leaves it running.
 """
 
 from __future__ import annotations
 
+import os
 import sys
 import time
 
@@ -36,6 +43,15 @@ from item_groups_check import Game, check, results, wait
 SCREEN = "QuickSelector"
 FITS = "Fits the aimed position"
 KEYS = ["LeftShift", "LeftControl"]
+OFF_BUTTON = "QuickSelectorOffButton"
+MODE = os.environ.get("TBM_QUICK_KEYS", "on")
+# The plugin options that turn the selector on with Shift+Ctrl
+ON = "<ConfigVersion>1</ConfigVersion><QuickSelectorKeys>ShiftCtrl</QuickSelectorKeys>"
+CONFIGS = {
+    "on": ON,
+    "default": "",
+    "old": "<QuickSelectorKeys>ShiftCtrl</QuickSelectorKeys>",
+}
 
 # The selector's test needs no size switching, the mixed group takes a slot of those
 del GROUPS["SizeSwitch"], GROUPS["LargeOnly"]
@@ -126,9 +142,12 @@ class Selector:
 
     def bounds(self) -> tuple[int, int, int, int]:
         """The grid's pixels, found with the cursor"""
+        # The button under the grid pushes it above the middle of the screen
         cx, cy = 640, 360
+        while cy > 200 and not self.over_grid(cx, cy):
+            cy -= 8
         if not self.over_grid(cx, cy):
-            raise AssertionError("The grid is not in the middle of the screen")
+            raise AssertionError("The grid is not above the middle of the screen")
         left = self.edge((cx, cy), (0, cy))[0]
         right = self.edge((cx, cy), (1279, cy))[0]
         top = self.edge((cx, cy), (cx, 0))[1]
@@ -352,10 +371,79 @@ def run_no_group(sel: Selector) -> None:
     time.sleep(0.5)
 
 
+def run_off_button(sel: Selector) -> None:
+    """The button under the grid turns the selector off and saves it"""
+    fit, game = sel.fit, sel.game
+    game.give("WelderItem")
+    game.holster()
+    game.press_slot(GROUP_SLOTS["Mixed"])
+    if not check("off button: Shift+Ctrl opens the selector", sel.open()):
+        sel.release()
+        return
+    screen = game.screen_index(SCREEN)
+    names = {c.get("name"): c for c in game.controls(screen)}
+    check(
+        "off button: a separator and the button under the grid",
+        "QuickSelectorSeparator" in names and OFF_BUTTON in names,
+        str(sorted(n for n in names if n)),
+    )
+    game_shot(sel, "off-button")
+    # The button is under the grid's middle, found with the cursor
+    _, _, _, bottom = sel.bounds()
+    x, y = 640, bottom
+    while y < 719 and not any(
+        c.get("name") == OFF_BUTTON for c in fit.api.get_cursor()
+    ):
+        y += 4
+        sel.move(x, y)
+    if not check("off button: found under the grid", y < 719):
+        sel.release()
+        return
+    sel.move(x, y + 6)
+    sel.keys(KEYS, left=True)
+    time.sleep(0.3)
+    sel.keys(KEYS)
+    check(
+        "off button: the click closes the selector",
+        bool(wait(lambda: game.screen_index(SCREEN) is None, 3)),
+    )
+    saved = game.client.config.read_text() if game.client.config.exists() else ""
+    check(
+        "off button: the saved config has no keys",
+        "<QuickSelectorKeys>None</QuickSelectorKeys>" in saved,
+        saved[saved.find("<QuickSelector") :][:60] or "no config file",
+    )
+    sel.keys([])
+    time.sleep(0.5)
+    check("off button: Shift+Ctrl opens nothing after it", not sel.open())
+    sel.keys([])
+    time.sleep(0.5)
+
+
+def run_keys_off(sel: Selector) -> None:
+    """Without keys set, Shift+Ctrl leaves a group's block in hand alone"""
+    fit = sel.fit
+    case = next(c for c in CASES if c.name == CHECKED[0])
+    fit.paste(case.blocks, case.grid)
+    if not check(f"{MODE} keys: holds {case.held}", fit_check.hold(fit, case)):
+        return
+    fit.aim(case.aim, case.offset, case.distance)
+    check(f"{MODE} keys: Shift+Ctrl opens nothing", not sel.open())
+    check(
+        f"{MODE} keys: the block in hand stays",
+        fit.held() == case.held,
+        str(fit.held()),
+    )
+    sel.keys([])
+    time.sleep(0.5)
+
+
 def main() -> int:
     attach = "--attach" in sys.argv
     keep = attach or "--keep" in sys.argv
     client = rig.client()
+    if not attach:
+        os.environ["TBM_CONFIG"] = os.environ.get("TBM_CONFIG", "") + CONFIGS[MODE]
     api = rig.connect(client) if attach else fit_check.start(client)
     game = Game(api, client)
     try:
@@ -365,7 +453,9 @@ def main() -> int:
         fit_check.setup_toolbar(game)
         fit = Fit(game)
         sel = Selector(fit)
-        for case in CASES:
+        if MODE != "on":
+            run_keys_off(sel)
+        for case in CASES if MODE == "on" else []:
             if case.name not in CHECKED:
                 continue
             try:
@@ -373,9 +463,11 @@ def main() -> int:
             except Exception as e:  # noqa: BLE001 -- go on with the next case
                 check(f"{case.name}: completed", False, f"{type(e).__name__}: {e}")
                 sel.release()
-        run_thrusters(sel)
-        run_mixed(sel)
-        run_no_group(sel)
+        if MODE == "on":
+            run_thrusters(sel)
+            run_mixed(sel)
+            run_no_group(sel)
+            run_off_button(sel)
         fit.clear()
         check(
             "no new exceptions in the game log",

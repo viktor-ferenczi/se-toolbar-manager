@@ -69,7 +69,10 @@ editor's grid updates the info panel on the right.
 
 `tests/fit_check.py` checks the fitting blocks keys, the wheel and the quick press on
 small static grids with gaps, and `tests/quick_selector_check.py` the quick selector on
-the same grids. Both use test slot 16.
+the same grids. Both use test slot 16. The quick selector check saves Shift+Ctrl as its
+keys and ends with the panel's **Turn off quick selector** button. `TBM_QUICK_KEYS=default`
+saves no keys and `TBM_QUICK_KEYS=old` the Shift+Ctrl of a 1.9.1 configuration: in both
+the keys must open nothing. `tests/game_groups_check.py` saves Shift+Ctrl too.
 
 `tests/BlockFit.Tests` holds the offline counterparts of `tests/fit_check.py`. They need
 no game, only the vanilla block definitions in `tests/BlockFit.Tests/blocks.json`, which

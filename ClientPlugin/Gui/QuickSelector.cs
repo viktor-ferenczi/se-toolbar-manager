@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using ClientPlugin.Logic;
 using ClientPlugin.Patches;
 using Sandbox.Game.Entities.Character;
@@ -22,6 +23,9 @@ public class QuickSelector : MyGuiScreenBase
 {
     private static readonly Vector4 FitColor = new Vector4(0.6f, 1f, 0.6f, 1f);
     private static readonly Vector2 Margin = new Vector2(0.03f, 0.04f);
+
+    // Between the grid and the separator, and between the separator and the button
+    private const float Padding = 0.02f;
 
     private static QuickSelector open;
 
@@ -120,8 +124,7 @@ public class QuickSelector : MyGuiScreenBase
             VisualStyle = MyGuiControlGridStyleEnum.Inventory,
             ColumnsCount = columns,
             RowsCount = rows,
-            OriginAlign = MyGuiDrawAlignEnum.HORISONTAL_CENTER_AND_VERTICAL_CENTER,
-            Position = Vector2.Zero,
+            OriginAlign = MyGuiDrawAlignEnum.HORISONTAL_CENTER_AND_VERTICAL_TOP,
         };
         foreach (var member in members)
         {
@@ -140,7 +143,37 @@ public class QuickSelector : MyGuiScreenBase
         grid.ItemClicked += OnItemClicked;
         Controls.Add(grid);
 
-        m_size = grid.Size + Margin;
+        // Turning it off here spares looking for the setting, the keys are easy to hold
+        // by accident while painting the whole grid
+        var offButton = new MyGuiControlButton(
+            originAlign: MyGuiDrawAlignEnum.HORISONTAL_CENTER_AND_VERTICAL_BOTTOM,
+            text: new StringBuilder("Turn off quick selector"),
+            onButtonClick: _ => TurnOff()
+        )
+        {
+            Name = "QuickSelectorOffButton",
+        };
+        offButton.SetToolTip(
+            "Sets the quick selector keys to None in the Toolbar Manager settings.\n"
+                + "Choose keys there to turn it on again."
+        );
+        Controls.Add(offButton);
+
+        var content = new Vector2(
+            Math.Max(grid.Size.X, offButton.Size.X),
+            grid.Size.Y + 2 * Padding + offButton.Size.Y
+        );
+        var top = -content.Y / 2;
+        grid.Position = new Vector2(0, top);
+        offButton.Position = new Vector2(0, -top);
+        var separator = new MyGuiControlSeparatorList { Name = "QuickSelectorSeparator" };
+        separator.AddHorizontal(
+            new Vector2(-content.X / 2, top + grid.Size.Y + Padding),
+            content.X
+        );
+        Controls.Add(separator);
+
+        m_size = content + Margin;
         SyncSelection();
         open = this;
     }
@@ -174,6 +207,13 @@ public class QuickSelector : MyGuiScreenBase
         else if (!member.Held)
             item.Equip(character, member, item.Held);
         SyncSelection();
+    }
+
+    private void TurnOff()
+    {
+        Config.Current.QuickSelectorKeys = Config.QuickSelectorChord.None;
+        Config.Save();
+        CloseScreenNow();
     }
 
     private void SyncSelection()

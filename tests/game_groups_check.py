@@ -429,6 +429,10 @@ def main() -> int:
     attach = "--attach" in sys.argv
     keep = attach or "--keep" in sys.argv
     client = rig.client()
+    if not attach:
+        os.environ["TBM_CONFIG"] = (
+            os.environ.get("TBM_CONFIG", "") + quick_selector_check.ON
+        )
     api = rig.connect(client) if attach else fit_check.start(client)
     game = Game(api, client)
     try:
