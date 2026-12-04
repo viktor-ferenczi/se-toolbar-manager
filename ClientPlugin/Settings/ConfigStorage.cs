@@ -20,19 +20,24 @@ public static class ConfigStorage
             new XmlSerializer(typeof(Config)).Serialize(text, config);
     }
 
+    // Without a version a new config would be upgraded on the next load as well
     public static Config Load()
+    {
+        var config = Read() ?? Config.Default;
+        config.Upgrade();
+        return config;
+    }
+
+    private static Config Read()
     {
         var path = ConfigFilePath;
         if (!File.Exists(path))
-        {
-            return Config.Default;
-        }
+            return null;
 
-        var xmlSerializer = new XmlSerializer(typeof(Config));
         try
         {
             using (var streamReader = File.OpenText(path))
-                return (Config)xmlSerializer.Deserialize(streamReader) ?? Config.Default;
+                return (Config)new XmlSerializer(typeof(Config)).Deserialize(streamReader);
         }
         catch (Exception)
         {
@@ -41,6 +46,6 @@ public static class ConfigStorage
             );
         }
 
-        return Config.Default;
+        return null;
     }
 }

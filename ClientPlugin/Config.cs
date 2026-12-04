@@ -36,7 +36,8 @@ public class Config : INotifyPropertyChanged
     private Binding nextFitKey = new Binding(MyKeys.None);
     private FitMouseButton previousFitButton = FitMouseButton.ExtraButton1;
     private Binding previousFitKey = new Binding(MyKeys.None);
-    private QuickSelectorChord quickSelectorKeys = QuickSelectorChord.ShiftCtrl;
+    private QuickSelectorChord quickSelectorKeys = QuickSelectorChord.CtrlAlt;
+    private bool showQuickSelectorOffButton = true;
     private bool vanillaBlockGroups = true;
     private bool resetCustomGroupSlots = true;
     private bool resetVanillaGroupSlots;
@@ -209,12 +210,22 @@ public class Config : INotifyPropertyChanged
 
     [Dropdown(
         label: "Quick selector keys",
-        description: "Holding these keys with a group in use shows its items to pick one with the mouse,\nhighlighting the blocks that fit the aimed position"
+        description: "Holding these keys with a group in use shows its items to pick one with the mouse,\nhighlighting the blocks that fit the aimed position. None turns it off."
     )]
     public QuickSelectorChord QuickSelectorKeys
     {
         get => quickSelectorKeys;
         set => SetField(ref quickSelectorKeys, value);
+    }
+
+    [Checkbox(
+        label: "Quick selector off button",
+        description: "Shows a Turn off button under the quick selector's items,\nwhich sets the quick selector keys to None"
+    )]
+    public bool ShowQuickSelectorOffButton
+    {
+        get => showQuickSelectorOffButton;
+        set => SetField(ref showQuickSelectorOffButton, value);
     }
 
     [Checkbox(
@@ -300,6 +311,22 @@ public class Config : INotifyPropertyChanged
         MiddleButton,
         ExtraButton1,
         ExtraButton2,
+    }
+
+    // The plugin version that saved the config last. Configs from before 1.10.0 have none.
+    public string ConfigVersion { get; set; }
+
+    private static readonly Version PluginVersion = typeof(Config).Assembly.GetName().Version;
+
+    // Up to 1.9.1 the quick selector keys were Shift+Ctrl by default, which overlaps the
+    // game's paint whole grid keys. Such a config moves to the new default. Shift+Ctrl
+    // chosen on purpose moves too, there is no telling it apart from the saved default.
+    public void Upgrade()
+    {
+        var saved = Version.TryParse(ConfigVersion, out var version) ? version : new Version(0, 0);
+        if (saved < new Version(1, 10) && quickSelectorKeys == QuickSelectorChord.ShiftCtrl)
+            quickSelectorKeys = QuickSelectorChord.CtrlAlt;
+        ConfigVersion = PluginVersion.ToString(3);
     }
 
     #region Property change notification boilerplate

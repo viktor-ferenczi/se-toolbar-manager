@@ -3,19 +3,29 @@
     TBM_SLOT=16 uv run --with httpx python tests/quick_selector_check.py [--attach] [--keep]
 
 Uses the grids and groups of fit_check.py. With a block of a group in hand aimed into a
-gap, Shift+Ctrl held must open the selector. The tiles marked as fitting must be the
+gap, Ctrl+Alt held must open the selector. The tiles marked as fitting must be the
 blocks the next fitting block button steps through, which is the SE-652 matcher in game.
 Real mouse clicks with the keys still held must equip the clicked block, fitting or not,
 mark it selected and keep the selector open. Releasing a key must close it without having
 turned the camera. With a tool of a mixed group in hand nothing is marked and a click
 equips a block, and with a block without variants or an empty hand the keys do nothing.
-The game's own block variants are in game_groups_check.py.
+The game's own block variants are in game_groups_check.py. At the end, the button under
+the grid must turn the selector off: it closes, the keys open nothing any more and the
+saved config has no keys. TBM_QUICK_OFF_BUTTON=0 turns the button's option off: the panel
+must have no separator and no button, with the grid in the middle as before.
+
+The client starts without keys saved, so on the default Ctrl+Alt. TBM_QUICK_KEYS=old saves
+the old default Shift+Ctrl of a config from before 1.10.0, without a config version:
+Ctrl+Alt must open the selector and Shift+Ctrl nothing. TBM_QUICK_KEYS=kept saves
+Shift+Ctrl with the config version 1.10.0: it must stay, and Ctrl+Alt open nothing.
 Prints PASS or FAIL per check and exits non-zero on a failure.
 --attach uses a client this script started before with --keep, which leaves it running.
 """
 
 from __future__ import annotations
 
+import os
+import re
 import sys
 import time
 
@@ -35,7 +45,18 @@ from item_groups_check import Game, check, results, wait
 
 SCREEN = "QuickSelector"
 FITS = "Fits the aimed position"
-KEYS = ["LeftShift", "LeftControl"]
+KEYS = ["LeftControl", "LeftAlt"]
+OLD_KEYS = ["LeftShift", "LeftControl"]
+OFF_BUTTON = "QuickSelectorOffButton"
+VERSION_PROPS = rig.REPO / "Version.Build.props"
+MODE = os.environ.get("TBM_QUICK_KEYS", "on")
+SHOW_BUTTON = os.environ.get("TBM_QUICK_OFF_BUTTON", "1") == "1"
+OLD = "<QuickSelectorKeys>ShiftCtrl</QuickSelectorKeys>"
+CONFIGS = {
+    "on": "",
+    "old": OLD,
+    "kept": "<ConfigVersion>1.10.0</ConfigVersion>" + OLD,
+}
 
 # The selector's test needs no size switching, the mixed group takes a slot of those
 del GROUPS["SizeSwitch"], GROUPS["LargeOnly"]
@@ -78,12 +99,12 @@ class Selector:
         self.api.mouse_move(x, y)
         time.sleep(0.1)
 
-    def open(self) -> bool:
+    def open(self, keys=KEYS) -> bool:
         # After character_look_at the game's wheel counter is back at 0. Setting it again
         # with Ctrl held would be Ctrl+wheel, which turns the toolbar page.
         self.keys([])
         time.sleep(0.5)
-        self.keys(KEYS)
+        self.keys(keys)
         return bool(wait(lambda: self.game.screen_index(SCREEN) is not None, 3))
 
     def release(self) -> bool:
@@ -126,9 +147,12 @@ class Selector:
 
     def bounds(self) -> tuple[int, int, int, int]:
         """The grid's pixels, found with the cursor"""
+        # The button under the grid pushes it above the middle of the screen
         cx, cy = 640, 360
+        while cy > 200 and not self.over_grid(cx, cy):
+            cy -= 8
         if not self.over_grid(cx, cy):
-            raise AssertionError("The grid is not in the middle of the screen")
+            raise AssertionError("The grid is not above the middle of the screen")
         left = self.edge((cx, cy), (0, cy))[0]
         right = self.edge((cx, cy), (1279, cy))[0]
         top = self.edge((cx, cy), (cx, 0))[1]
@@ -179,7 +203,7 @@ def run_case(sel: Selector, case) -> None:
     held = fit.held()
     forward = fit.api.get_character()["forward"]
 
-    if not check(f"{case.name}: Shift+Ctrl opens the selector", sel.open()):
+    if not check(f"{case.name}: Ctrl+Alt opens the selector", sel.open()):
         sel.release()
         return
     marked = {names[s] for s in sel.fitting()}
@@ -263,7 +287,7 @@ def run_thrusters(sel: Selector) -> None:
         seen == {"LargeBlockSmallHydrogenThrust", "LargeBlockLargeHydrogenThrust"},
         str(sorted(seen)),
     )
-    if not check("thrusters: Shift+Ctrl opens the selector", sel.open()):
+    if not check("thrusters: Ctrl+Alt opens the selector", sel.open()):
         sel.release()
         return
     check(
@@ -302,7 +326,7 @@ def run_mixed(sel: Selector) -> None:
     game.press_slot(GROUP_SLOTS["Mixed"])
     if not check("mixed: holds the welder", fit.held() == "Welder", str(fit.held())):
         return
-    if not check("mixed: Shift+Ctrl opens the selector", sel.open()):
+    if not check("mixed: Ctrl+Alt opens the selector", sel.open()):
         sel.release()
         return
     check("mixed: nothing marked with a tool in hand", not sel.fitting())
@@ -335,7 +359,7 @@ def run_no_group(sel: Selector) -> None:
     sel.keys(KEYS)
     time.sleep(1.5)
     check(
-        "block without variants: Shift+Ctrl opens nothing",
+        "block without variants: Ctrl+Alt opens nothing",
         game.screen_index(SCREEN) is None and fit.held() == "LargeBlockGyro",
         f"holds {fit.held()}",
     )
@@ -344,7 +368,7 @@ def run_no_group(sel: Selector) -> None:
     sel.keys(KEYS)
     time.sleep(1.5)
     check(
-        "empty hand: Shift+Ctrl opens nothing",
+        "empty hand: Ctrl+Alt opens nothing",
         game.screen_index(SCREEN) is None and fit.held() is None,
         f"holds {fit.held()}",
     )
@@ -352,10 +376,110 @@ def run_no_group(sel: Selector) -> None:
     time.sleep(0.5)
 
 
+def run_off_button(sel: Selector) -> None:
+    """The button under the grid turns the selector off and saves it"""
+    fit, game = sel.fit, sel.game
+    game.give("WelderItem")
+    game.holster()
+    game.press_slot(GROUP_SLOTS["Mixed"])
+    if not check("off button: Ctrl+Alt opens the selector", sel.open()):
+        sel.release()
+        return
+    screen = game.screen_index(SCREEN)
+    names = {c.get("name"): c for c in game.controls(screen)}
+    if not SHOW_BUTTON:
+        check(
+            "no off button: no separator and no button",
+            "QuickSelectorSeparator" not in names and OFF_BUTTON not in names,
+            str(sorted(n for n in names if n)),
+        )
+        check("no off button: the grid is in the middle", sel.over_grid(640, 360))
+        game_shot(sel, "no-off-button")
+        check("no off button: releasing the keys closes it", sel.release())
+        return
+    check(
+        "off button: a separator and the button under the grid",
+        "QuickSelectorSeparator" in names and OFF_BUTTON in names,
+        str(sorted(n for n in names if n)),
+    )
+    game_shot(sel, "off-button")
+    # The button is on the left under the grid, found with the cursor
+    left, _, right, bottom = sel.bounds()
+    spot = None
+    for y in range(bottom + 4, 719, 4):
+        for x in range(max(0, left - 120), right, 8):
+            sel.move(x, y)
+            if any(c.get("name") == OFF_BUTTON for c in fit.api.get_cursor()):
+                spot = x, y
+                break
+        if spot:
+            break
+    check(
+        "off button: on the left side under the grid",
+        bool(spot) and spot[0] < (left + right) / 2,
+        f"at {spot}, grid {left}..{right}",
+    )
+    if not spot:
+        sel.release()
+        return
+    sel.move(spot[0] + 6, spot[1] + 6)
+    sel.keys(KEYS, left=True)
+    time.sleep(0.3)
+    sel.keys(KEYS)
+    check(
+        "off button: the click closes the selector",
+        bool(wait(lambda: game.screen_index(SCREEN) is None, 3)),
+    )
+    saved = game.client.config.read_text() if game.client.config.exists() else ""
+    check(
+        "off button: the saved config has no keys",
+        "<QuickSelectorKeys>None</QuickSelectorKeys>" in saved,
+        saved[saved.find("<QuickSelector") :][:60] or "no config file",
+    )
+    version = re.search(r"<Version>(.*)</Version>", VERSION_PROPS.read_text())[1]
+    check(
+        "off button: the saved config has the plugin's version",
+        f"<ConfigVersion>{version}</ConfigVersion>" in saved,
+        saved[saved.find("<ConfigVersion") :][:40] or "no version",
+    )
+    sel.keys([])
+    time.sleep(0.5)
+    check("off button: Ctrl+Alt opens nothing after it", not sel.open())
+    sel.keys([])
+    time.sleep(0.5)
+
+
+def run_saved_keys(sel: Selector) -> None:
+    """Shift+Ctrl saved by an old version moves to Ctrl+Alt, saved by this one it stays"""
+    fit = sel.fit
+    case = next(c for c in CASES if c.name == CHECKED[0])
+    fit.paste(case.blocks, case.grid)
+    if not check(f"{MODE} keys: holds {case.held}", fit_check.hold(fit, case)):
+        return
+    fit.aim(case.aim, case.offset, case.distance)
+    opens, silent = (KEYS, OLD_KEYS) if MODE == "old" else (OLD_KEYS, KEYS)
+    names = {tuple(KEYS): "Ctrl+Alt", tuple(OLD_KEYS): "Shift+Ctrl"}
+    check(f"{MODE} keys: {names[tuple(silent)]} opens nothing", not sel.open(silent))
+    check(
+        f"{MODE} keys: the block in hand stays",
+        fit.held() == case.held,
+        str(fit.held()),
+    )
+    check(f"{MODE} keys: {names[tuple(opens)]} opens the selector", sel.open(opens))
+    check(f"{MODE} keys: releasing the keys closes it", sel.release())
+    time.sleep(0.5)
+
+
 def main() -> int:
     attach = "--attach" in sys.argv
     keep = attach or "--keep" in sys.argv
     client = rig.client()
+    if not attach:
+        os.environ["TBM_CONFIG"] = os.environ.get("TBM_CONFIG", "") + CONFIGS[MODE]
+        if not SHOW_BUTTON:
+            os.environ[
+                "TBM_CONFIG"
+            ] += "<ShowQuickSelectorOffButton>false</ShowQuickSelectorOffButton>"
     api = rig.connect(client) if attach else fit_check.start(client)
     game = Game(api, client)
     try:
@@ -365,7 +489,9 @@ def main() -> int:
         fit_check.setup_toolbar(game)
         fit = Fit(game)
         sel = Selector(fit)
-        for case in CASES:
+        if MODE != "on":
+            run_saved_keys(sel)
+        for case in CASES if MODE == "on" else []:
             if case.name not in CHECKED:
                 continue
             try:
@@ -373,9 +499,11 @@ def main() -> int:
             except Exception as e:  # noqa: BLE001 -- go on with the next case
                 check(f"{case.name}: completed", False, f"{type(e).__name__}: {e}")
                 sel.release()
-        run_thrusters(sel)
-        run_mixed(sel)
-        run_no_group(sel)
+        if MODE == "on":
+            run_thrusters(sel)
+            run_mixed(sel)
+            run_no_group(sel)
+            run_off_button(sel)
         fit.clear()
         check(
             "no new exceptions in the game log",

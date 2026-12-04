@@ -109,8 +109,9 @@ buttons step forward and back. How a block is found to fit: [Fitting blocks](Doc
 
 ### Quick selector
 
-Hold Shift+Ctrl with an item of a group in hand to see all items of the group on a panel
-and click one to equip it. The blocks that fit the aimed position are highlighted.
+Hold Ctrl+Alt with an item of a group in hand to see all items of the group on a panel
+and click one to equip it. The blocks that fit the aimed position are highlighted. The
+panel's **Turn off** button turns it off, and the configuration can change the keys.
 Details: [Quick selector](Docs/quick-selector.md).
 
 ### Vanilla block groups
