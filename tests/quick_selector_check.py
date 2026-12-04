@@ -3,7 +3,7 @@
     TBM_SLOT=16 uv run --with httpx python tests/quick_selector_check.py [--attach] [--keep]
 
 Uses the grids and groups of fit_check.py. With a block of a group in hand aimed into a
-gap, Shift+Ctrl held must open the selector. The tiles marked as fitting must be the
+gap, Ctrl+Alt held must open the selector. The tiles marked as fitting must be the
 blocks the next fitting block button steps through, which is the SE-652 matcher in game.
 Real mouse clicks with the keys still held must equip the clicked block, fitting or not,
 mark it selected and keep the selector open. Releasing a key must close it without having
@@ -14,9 +14,10 @@ the grid must turn the selector off: it closes, the keys open nothing any more a
 saved config has no keys. TBM_QUICK_OFF_BUTTON=0 turns the button's option off: the panel
 must have no separator and no button, with the grid in the middle as before.
 
-The keys default to None, so the client starts with Shift+Ctrl saved. TBM_QUICK_KEYS=default
-saves no keys and TBM_QUICK_KEYS=old the old default Shift+Ctrl of a config from before
-1.10.0, without a config version: in both the keys must open nothing.
+The client starts without keys saved, so on the default Ctrl+Alt. TBM_QUICK_KEYS=old saves
+the old default Shift+Ctrl of a config from before 1.10.0, without a config version:
+Ctrl+Alt must open the selector and Shift+Ctrl nothing. TBM_QUICK_KEYS=kept saves
+Shift+Ctrl with the config version 1.10.0: it must stay, and Ctrl+Alt open nothing.
 Prints PASS or FAIL per check and exits non-zero on a failure.
 --attach uses a client this script started before with --keep, which leaves it running.
 """
@@ -44,17 +45,17 @@ from item_groups_check import Game, check, results, wait
 
 SCREEN = "QuickSelector"
 FITS = "Fits the aimed position"
-KEYS = ["LeftShift", "LeftControl"]
+KEYS = ["LeftControl", "LeftAlt"]
+OLD_KEYS = ["LeftShift", "LeftControl"]
 OFF_BUTTON = "QuickSelectorOffButton"
 VERSION_PROPS = rig.REPO / "Version.Build.props"
 MODE = os.environ.get("TBM_QUICK_KEYS", "on")
 SHOW_BUTTON = os.environ.get("TBM_QUICK_OFF_BUTTON", "1") == "1"
-# The plugin options that turn the selector on with Shift+Ctrl
-ON = "<ConfigVersion>1.10.0</ConfigVersion><QuickSelectorKeys>ShiftCtrl</QuickSelectorKeys>"
+OLD = "<QuickSelectorKeys>ShiftCtrl</QuickSelectorKeys>"
 CONFIGS = {
-    "on": ON,
-    "default": "",
-    "old": "<QuickSelectorKeys>ShiftCtrl</QuickSelectorKeys>",
+    "on": "",
+    "old": OLD,
+    "kept": "<ConfigVersion>1.10.0</ConfigVersion>" + OLD,
 }
 
 # The selector's test needs no size switching, the mixed group takes a slot of those
@@ -98,12 +99,12 @@ class Selector:
         self.api.mouse_move(x, y)
         time.sleep(0.1)
 
-    def open(self) -> bool:
+    def open(self, keys=KEYS) -> bool:
         # After character_look_at the game's wheel counter is back at 0. Setting it again
         # with Ctrl held would be Ctrl+wheel, which turns the toolbar page.
         self.keys([])
         time.sleep(0.5)
-        self.keys(KEYS)
+        self.keys(keys)
         return bool(wait(lambda: self.game.screen_index(SCREEN) is not None, 3))
 
     def release(self) -> bool:
@@ -202,7 +203,7 @@ def run_case(sel: Selector, case) -> None:
     held = fit.held()
     forward = fit.api.get_character()["forward"]
 
-    if not check(f"{case.name}: Shift+Ctrl opens the selector", sel.open()):
+    if not check(f"{case.name}: Ctrl+Alt opens the selector", sel.open()):
         sel.release()
         return
     marked = {names[s] for s in sel.fitting()}
@@ -286,7 +287,7 @@ def run_thrusters(sel: Selector) -> None:
         seen == {"LargeBlockSmallHydrogenThrust", "LargeBlockLargeHydrogenThrust"},
         str(sorted(seen)),
     )
-    if not check("thrusters: Shift+Ctrl opens the selector", sel.open()):
+    if not check("thrusters: Ctrl+Alt opens the selector", sel.open()):
         sel.release()
         return
     check(
@@ -325,7 +326,7 @@ def run_mixed(sel: Selector) -> None:
     game.press_slot(GROUP_SLOTS["Mixed"])
     if not check("mixed: holds the welder", fit.held() == "Welder", str(fit.held())):
         return
-    if not check("mixed: Shift+Ctrl opens the selector", sel.open()):
+    if not check("mixed: Ctrl+Alt opens the selector", sel.open()):
         sel.release()
         return
     check("mixed: nothing marked with a tool in hand", not sel.fitting())
@@ -358,7 +359,7 @@ def run_no_group(sel: Selector) -> None:
     sel.keys(KEYS)
     time.sleep(1.5)
     check(
-        "block without variants: Shift+Ctrl opens nothing",
+        "block without variants: Ctrl+Alt opens nothing",
         game.screen_index(SCREEN) is None and fit.held() == "LargeBlockGyro",
         f"holds {fit.held()}",
     )
@@ -367,7 +368,7 @@ def run_no_group(sel: Selector) -> None:
     sel.keys(KEYS)
     time.sleep(1.5)
     check(
-        "empty hand: Shift+Ctrl opens nothing",
+        "empty hand: Ctrl+Alt opens nothing",
         game.screen_index(SCREEN) is None and fit.held() is None,
         f"holds {fit.held()}",
     )
@@ -381,7 +382,7 @@ def run_off_button(sel: Selector) -> None:
     game.give("WelderItem")
     game.holster()
     game.press_slot(GROUP_SLOTS["Mixed"])
-    if not check("off button: Shift+Ctrl opens the selector", sel.open()):
+    if not check("off button: Ctrl+Alt opens the selector", sel.open()):
         sel.release()
         return
     screen = game.screen_index(SCREEN)
@@ -443,26 +444,29 @@ def run_off_button(sel: Selector) -> None:
     )
     sel.keys([])
     time.sleep(0.5)
-    check("off button: Shift+Ctrl opens nothing after it", not sel.open())
+    check("off button: Ctrl+Alt opens nothing after it", not sel.open())
     sel.keys([])
     time.sleep(0.5)
 
 
-def run_keys_off(sel: Selector) -> None:
-    """Without keys set, Shift+Ctrl leaves a group's block in hand alone"""
+def run_saved_keys(sel: Selector) -> None:
+    """Shift+Ctrl saved by an old version moves to Ctrl+Alt, saved by this one it stays"""
     fit = sel.fit
     case = next(c for c in CASES if c.name == CHECKED[0])
     fit.paste(case.blocks, case.grid)
     if not check(f"{MODE} keys: holds {case.held}", fit_check.hold(fit, case)):
         return
     fit.aim(case.aim, case.offset, case.distance)
-    check(f"{MODE} keys: Shift+Ctrl opens nothing", not sel.open())
+    opens, silent = (KEYS, OLD_KEYS) if MODE == "old" else (OLD_KEYS, KEYS)
+    names = {tuple(KEYS): "Ctrl+Alt", tuple(OLD_KEYS): "Shift+Ctrl"}
+    check(f"{MODE} keys: {names[tuple(silent)]} opens nothing", not sel.open(silent))
     check(
         f"{MODE} keys: the block in hand stays",
         fit.held() == case.held,
         str(fit.held()),
     )
-    sel.keys([])
+    check(f"{MODE} keys: {names[tuple(opens)]} opens the selector", sel.open(opens))
+    check(f"{MODE} keys: releasing the keys closes it", sel.release())
     time.sleep(0.5)
 
 
@@ -486,7 +490,7 @@ def main() -> int:
         fit = Fit(game)
         sel = Selector(fit)
         if MODE != "on":
-            run_keys_off(sel)
+            run_saved_keys(sel)
         for case in CASES if MODE == "on" else []:
             if case.name not in CHECKED:
                 continue

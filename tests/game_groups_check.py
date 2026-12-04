@@ -7,7 +7,7 @@ A heavy armor block from an ordinary toolbar slot is in hand, which is in no cus
 group. The vanilla block group of heavy armor has six blocks per size. With
 the grids of fit_check.py: the next fitting block button, the quick Shift press and
 Shift with the wheel must select the variant that fits the aimed gap, and a left click
-must place it turned to fit. Shift+Ctrl must open the quick selector with the six
+must place it turned to fit. Ctrl+Alt must open the quick selector with the six
 variants, the fitting ones marked, and a click must select the clicked variant. The
 game's own handling must stay: the plain wheel steps through all variants and a second
 press of the slot switches the block's size. A block without variants is a group of
@@ -231,7 +231,7 @@ def run_single(fit: Fit, sel: Selector) -> None:
     sel.keys(quick_selector_check.KEYS)
     time.sleep(1.5)
     check(
-        "single block: Shift+Ctrl opens nothing",
+        "single block: Ctrl+Alt opens nothing",
         sel.game.screen_index(SCREEN) is None and fit.held() == "Collector",
         f"holds {fit.held()}",
     )
@@ -390,7 +390,7 @@ def run_off(fit: Fit, sel: Selector) -> None:
     check("off: Shift and the button keep the block", fit.held() == held, fit.held())
     sel.keys(quick_selector_check.KEYS)
     time.sleep(1.5)
-    check("off: Shift+Ctrl opens nothing", sel.game.screen_index(SCREEN) is None)
+    check("off: Ctrl+Alt opens nothing", sel.game.screen_index(SCREEN) is None)
     sel.keys([])
     time.sleep(0.5)
 
@@ -415,7 +415,7 @@ def run_no_variants(fit: Fit, sel: Selector) -> None:
     sel.keys(quick_selector_check.KEYS)
     time.sleep(1.5)
     check(
-        "no variants: Shift+Ctrl opens nothing",
+        "no variants: Ctrl+Alt opens nothing",
         game.screen_index(SCREEN) is None and fit.held() == NO_VARIANTS,
         f"holds {fit.held()}",
     )
@@ -429,10 +429,6 @@ def main() -> int:
     attach = "--attach" in sys.argv
     keep = attach or "--keep" in sys.argv
     client = rig.client()
-    if not attach:
-        os.environ["TBM_CONFIG"] = (
-            os.environ.get("TBM_CONFIG", "") + quick_selector_check.ON
-        )
     api = rig.connect(client) if attach else fit_check.start(client)
     game = Game(api, client)
     try:
