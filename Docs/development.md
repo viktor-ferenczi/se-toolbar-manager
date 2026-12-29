@@ -31,7 +31,7 @@ The plugin version lives in `Version.Build.props`, which **is** committed and im
 
 - Start the game with the `Interim.exe` Pulsar executable with the `-sources` command line option.
 - Click on the Sources button in Pulsar's dialog, then register this repository as a development folder.
-- Load `ToolbarManager.xml` (the PluginHub registration) as well.
+- Load `ToolbarManager.xml` (the Pulsar Hub registration) as well.
 - Select `Debug` mode and run `Interim.exe`, then attach the debugger.
 - Select `Release` mode to test exactly how Pulsar will build and run the plugin on the player's machine.
 
