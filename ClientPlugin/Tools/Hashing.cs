@@ -30,14 +30,14 @@ public static class Hashing
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int HashBody(this MethodInfo methodInfo)
     {
-        var code = PatchProcessor.GetCurrentInstructions(methodInfo);
+        var code = PatchProcessor.GetOriginalInstructions(methodInfo);
         return code.HashInstructions().CombineHashCodes();
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int HashBody(this ConstructorInfo constructorInfo)
     {
-        var code = PatchProcessor.GetCurrentInstructions(constructorInfo);
+        var code = PatchProcessor.GetOriginalInstructions(constructorInfo);
         return code.HashInstructions().CombineHashCodes();
     }
 
