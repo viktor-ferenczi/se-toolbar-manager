@@ -172,7 +172,24 @@ public static class MyCharacterPatch
     [HarmonyPatch(nameof(MyCharacter.Toolbar_ItemChanged))]
     private static bool ToolbarItemChangedPrefix(MyToolbar toolbar, MyToolbar.IndexArgs index)
     {
-        if (!(toolbar.GetItemAtIndex(index.ItemIndex) is ItemGroupToolbarItem item))
+        var group = toolbar.GetItemAtIndex(index.ItemIndex) as ItemGroupToolbarItem;
+
+        // While we put the groups back ourselves: our own change is neither recorded again nor sent
+        // to the server (the slot there stays empty).
+        if (CharacterToolbarGroups.Reapplying)
+            return group == null;
+
+        // Keep our record of which group sits in which character slot in step with the player's
+        // edits, so the groups can be put back after the server hands over a toolbar without them.
+        if (CharacterToolbarGroups.Track)
+        {
+            if (group != null)
+                CharacterToolbarGroups.Record(index.ItemIndex, group.GroupId);
+            else
+                CharacterToolbarGroups.Forget(index.ItemIndex);
+        }
+
+        if (group == null)
             return true;
 
         var player = MySession.Static.LocalHumanPlayer;
@@ -184,11 +201,12 @@ public static class MyCharacterPatch
             // Offline or hosting: the server's copy is local, set the group there directly
             MySession
                 .Static.Toolbars.TryGetPlayerToolbar(player.Id)
-                ?.SetItemAtIndex(index.ItemIndex, new ItemGroupToolbarItem(item.GroupId));
+                ?.SetItemAtIndex(index.ItemIndex, new ItemGroupToolbarItem(group.GroupId));
         }
         else
         {
-            // A vanilla server can't keep the group, so it shouldn't keep the replaced item either
+            // A vanilla server can't keep the group, so it shouldn't keep the replaced item either.
+            // The client puts the group back from its own record (CharacterToolbarGroups).
             MyToolBarCollection.RequestClearSlot(player.Id, index.ItemIndex);
         }
 

@@ -10,8 +10,8 @@ using VRage.Plugins;
 
 // Define assembly version when compiled by Pulsar
 #if !LOCAL_BUILD
-[assembly: AssemblyVersion("1.10.0.0")]
-[assembly: AssemblyFileVersion("1.10.0.0")]
+[assembly: AssemblyVersion("1.11.0.0")]
+[assembly: AssemblyFileVersion("1.11.0.0")]
 
 #endif
 
@@ -36,6 +36,7 @@ public class Plugin : IPlugin
         harmony.PatchAll(Assembly.GetExecutingAssembly());
 
         MySession.OnLoading += OnSessionLoading;
+        MySession.OnUnloading += CharacterToolbarGroups.Reset;
     }
 
     public void Dispose()
@@ -43,11 +44,12 @@ public class Plugin : IPlugin
         // IMPORTANT: Do NOT call harmony.UnpatchAll() here! It may break other plugins.
 
         MySession.OnLoading -= OnSessionLoading;
+        MySession.OnUnloading -= CharacterToolbarGroups.Reset;
 
         Instance = null;
     }
 
-    public void Update() { }
+    public void Update() => CharacterToolbarGroups.Tick();
 
     private void OnSessionLoading()
     {
