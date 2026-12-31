@@ -76,9 +76,13 @@ public class ItemGroupToolbarItem : MyToolbarItem, IGroupInUse
         SetDisplayName(Group?.Name ?? "Missing group");
         // The marker the game puts on blocks with variants
         var variantTexture = MyHud.HudDefinition?.Toolbar?.ItemStyle?.VariantTexture;
-        if (variantTexture != null)
-            SetSubIcon(MyGuiTextures.Static.GetTexture(variantTexture.Value).Path);
-        SetIcons(Group?.Members.FirstOrDefault()?.Item.Icons);
+        // MyGuiTextures.Static is null without a GUI (a dedicated server, or a headless test client)
+        if (
+            variantTexture != null
+            && MyGuiTextures.Static?.GetTexture(variantTexture.Value) is { } subIcon
+        )
+            SetSubIcon(subIcon.Path);
+        SetIcons(Group?.Members.FirstOrDefault()?.Item?.Icons);
     }
 
     public static bool IsMarker(MyObjectBuilder_ToolbarItem builder, out string groupId)
@@ -224,7 +228,7 @@ public class ItemGroupToolbarItem : MyToolbarItem, IGroupInUse
         var shown =
             (current ? held : null) ?? group.Pick(Position) ?? group.Members.FirstOrDefault();
         if (shown != null)
-            changes |= SetIcons(shown.Item.Icons);
+            changes |= SetIcons(shown.Item?.Icons);
 
         WantsToBeSelected = current;
         return changes;

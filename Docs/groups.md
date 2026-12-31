@@ -82,7 +82,16 @@ or deleting a group renames or removes its file.
 
 Toolbar slots holding a group are saved
 with the world and in toolbar profiles. A world saved with group slots still loads without
-the plugin; those slots are just empty then. On a dedicated server the server does not keep
-group slots, so you have to put them back after reconnecting.
+the plugin; those slots are just empty then. A dedicated server keeps no group item on a
+character toolbar, so the plugin remembers on your PC which group sits in which slot and puts
+it back after a reconnect, a respawn, or a handover between cluster nodes. The record is kept
+per world and per character identity, under `ToolbarManager/CharacterToolbarGroups`. One world
+shared by several regions (for example an EU and a US server of the same world) has one record,
+so your groups follow you between them. A slot you fill with something else, or clear, is left
+as it is; the groups are only put back into slots that are empty or still hold one of them.
+The record is on your PC only, so a different PC, or a cleared plugin folder, starts with empty
+group slots. This applies only when you play on a dedicated server: in single player and when
+you host a game, the world save already keeps the group slots, so the plugin
+leaves them alone.
 
 [Back to the README](../README.md)
